@@ -1,0 +1,41 @@
+services:
+  # Backend FastAPI
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: motel_backend
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      #DATABASE_URL: mysql+pymysql://dondemamar:iFf94x+D#!01-29#!@host.docker.internal:3306/mmama
+      DATABASE_URL: mysql+pymysql://dondemamar:iFf94x+D#!01-29#!@69.62.66.165:3306/mmama  
+    volumes:
+      - ./backend:/app
+      - /app/__pycache__
+    networks:
+      - motel_network
+
+  # Frontend React
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: motel_frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://69.62.66.165:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - motel_network
+
+networks:
+  motel_network:
+    driver: bridge

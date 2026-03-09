@@ -1,0 +1,8 @@
+pip install pandas openpyxl
+
+pip install reportlab
+
+pip install python-multipart aiosmtplib apscheduler
+
+
+

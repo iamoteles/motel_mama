@@ -1,0 +1,149 @@
+import React, { useEffect, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import EmpleadosGastoModal from './EmpleadosGastoModal';
+import ConfirmDialog from '../../common/ConfirmDialog';
+import GastosEmpleadosService from '../../../services/GastosEmpleadosService';
+import { usePermisos } from '../../../hooks/usePermisos';
+
+const EmpleadosGastoList = ({ onUpdate, disponible }) => {
+  const permisos = usePermisos('gastos');
+  const puedeListar = permisos.includes('listar');
+  const puedeEditar = permisos.includes('editar');
+  const puedeAdicionar = permisos.includes('adicionar');
+  const puedeBorrar = permisos.includes('borrar');
+
+  const [gastos, setGastos] = useState([]);
+  const [showModal, setShowModal] = useState(false);
+  
+  // ✅ Estado para confirmación de eliminación
+  const [deleteConfirm, setDeleteConfirm] = useState({
+    isOpen: false,
+    gasto: null
+  });
+
+  const getArqueoActual = () => parseInt(localStorage.getItem('numero_arqueo')) || null;
+
+  const load = async () => {
+    const res = await GastosEmpleadosService.getGastos(getArqueoActual());
+    if (res.success) setGastos(res.data);
+  };
+
+  useEffect(() => {
+    if (puedeListar) {
+      load();
+    }
+  }, [puedeListar]);
+
+  const handleSave = async (data) => {
+    const payload = { ...data, arqueo: getArqueoActual() };
+    const res = await GastosEmpleadosService.createGasto(payload);
+    if (res.success) {
+      setGastos([...gastos, res.data]);
+      setShowModal(false);
+      onUpdate();
+    }
+  };
+
+  // ✅ Abrir diálogo de confirmación
+  const handleDelete = (gasto) => {
+    setDeleteConfirm({
+      isOpen: true,
+      gasto: gasto
+    });
+  };
+
+  // ✅ Confirmar eliminación
+  const confirmDelete = async () => {
+    const gasto = deleteConfirm.gasto;
+    setDeleteConfirm({ isOpen: false, gasto: null });
+
+    const res = await GastosEmpleadosService.deleteGasto(gasto.id);
+    if (res.success) {
+      setGastos(gastos.filter(g => g.id !== gasto.id));
+      onUpdate();
+    }
+  };
+
+  if (!puedeListar) {
+    return (
+      <div className="h-full flex items-center justify-center bg-white">
+        <div className="text-center text-gray-500">
+          <Shield className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+          <h2 className="text-xl font-semibold">Acceso restringido</h2>
+          <p>No tienes permiso para ver gastos de empleados</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="text-xl font-semibold text-gray-800">Gastos Empleados</h2>
+        {puedeAdicionar && (
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
+            <Plus className="w-4 h-4" /> Agregar
+          </button>
+        )}
+      </div>
+
+      <div className="flex-1 overflow-auto border rounded-lg max-h-[50vh]">
+        <table className="w-full">
+          <thead className="bg-gray-100 sticky top-0">
+            <tr>
+              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Empleado</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Concepto</th>
+              <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700">Valor</th>
+              <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {gastos.map(g => (
+              <tr key={g.id} className="border-b hover:bg-gray-50">
+                <td className="px-4 py-3 text-sm">{g.nombre_empleado}</td>
+                <td className="px-4 py-3 text-sm">{g.descripcion}</td>
+                <td className="px-4 py-3 text-sm text-right">${g.monto.toLocaleString()}</td>
+                <td className="px-4 py-3 text-center">
+                  {puedeBorrar && (
+                    <button
+                      onClick={() => handleDelete(g)}
+                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Modal para agregar */}
+      {showModal && (
+        <EmpleadosGastoModal
+          isOpen={showModal}
+          onClose={() => setShowModal(false)}
+          onSave={handleSave}
+          disponible={disponible}
+        />
+      )}
+
+      {/* ✅ Diálogo de confirmación de eliminación */}
+      <ConfirmDialog
+        isOpen={deleteConfirm.isOpen}
+        type="danger"
+        message={`¿Está seguro de eliminar el gasto del empleado "${deleteConfirm.gasto?.nombre_empleado}"?`}
+        confirmText="Eliminar"
+        cancelText="Cancelar"
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteConfirm({ isOpen: false, gasto: null })}
+      />
+    </div>
+  );
+};
+
+export default EmpleadosGastoList;

@@ -1,0 +1,55 @@
+🏗️ Arquitectura por CapasCapas del Sistema:
+├── Routes (API)          → Endpoints HTTP
+├── Services (Lógica)     → Reglas de negocio
+├── Repositories (Datos)  → Acceso a base de datos
+├── Models (Entidades)    → Tablas de BD
+└── Schemas (DTOs)        → Validación de datos
+
+✨ Ventajas de esta arquitectura
+✅ Escalable: Agregar nuevas entidades es copiar y adaptar
+✅ Mantenible: Cada capa tiene una responsabilidad clara
+✅ Testeable: Fácil hacer tests unitarios por capa
+✅ Reutilizable: BaseRepository elimina código repetido
+✅ Separación de concerns: Lógica de negocio separada de API
+
+📁 Estructura del Proyecto
+Crea esta estructura de carpetas:
+bashmkdir -p config models schemas repositories services routes
+touch config/__init__.py models/__init__.py schemas/__init__.py
+touch repositories/__init__.py services/__init__.py routes/__init__.py
+
+🚀 Instalación
+bashpip install fastapi uvicorn sqlalchemy pymysql cryptography python-dotenv bcrypt
+
+📝 Cómo agregar un nuevo CRUD
+Para agregar, por ejemplo, "Categorías":
+
+Model: models/categoria.py
+Schema: schemas/categoria.py
+Repository: repositories/categoria.py (hereda de BaseRepository)
+Service: services/categoria.py (lógica de negocio)
+Routes: routes/categoria.py (endpoints)
+Registrar en main.py: app.include_router(categoria.router)
+
+🎯 Endpoints disponibles
+Productos
+POST /productos - Crear
+GET /productos - Listar
+GET /productos/low-stock - Stock bajo
+GET /productos/{id} - Obtener
+PUT /productos/{id} - Actualizar
+DELETE /productos/{id} - Eliminar
+
+Usuarios
+POST /usuarios - Crear (con hash de password)
+GET /usuarios - Listar
+GET /usuarios/{id} - Obtener
+PUT /usuarios/{id} - Actualizar
+DELETE /usuarios/{id} - Eliminar
+
+🔐 Características adicionales
+
+Validación de emails únicos
+Hash de contraseñas con bcrypt
+Métodos personalizados (ej: productos con bajo stock)
+BaseRepository genérico para reducir código
