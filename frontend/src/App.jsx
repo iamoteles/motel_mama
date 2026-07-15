@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppProvider, useAppContext } from './context/AppContext';
 import { ConfigProvider } from './context/ConfigContext';
+import { ArqueoProvider } from './context/ArqueoContext';
 import MainLayout from './components/layout/MainLayout';
 import LoginPage from './components/auth/LoginPage';
 import { useArqueoEvents } from './hooks/useArqueoEvents';
@@ -16,11 +17,13 @@ const AppContent = () => {
 
 const App = () => {
   return (
-    <ConfigProvider>
-      <AppProvider>
-        <AppContent />
-      </AppProvider>
-    </ConfigProvider>
+    <ArqueoProvider>
+      <ConfigProvider>
+        <AppProvider>
+          <AppContent />
+        </AppProvider>
+      </ConfigProvider>
+    </ArqueoProvider>
   );
 };
 

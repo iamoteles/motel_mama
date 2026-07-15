@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Search, ChevronLeft, ChevronRight, Key } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, ChevronLeft, ChevronRight, Key, Shield } from 'lucide-react';
 import UsuarioService from '../../services/UsuarioService';
 import UsuarioModal from './UsuarioModal';
 import ErrorModal from '../common/ErrorModal';
 import ConfirmDialog from '../common/ConfirmDialog';
 import { usePermisos } from '../../hooks/usePermisos';
+import { useServerEvents } from '../../hooks/useServerEvents';
 
 const UsuarioList = () => {
   const permisos = usePermisos('usuarios');
@@ -21,6 +22,18 @@ const UsuarioList = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorModal, setErrorModal] = useState({ isOpen: false, message: '' });
   const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, item: null });
+  const [conectados, setConectados] = useState({}); // 🆕 { [usuario_id]: true }
+
+  const { addEventListener } = useServerEvents(); // 🆕
+
+  const loadConectados = async () => { // 🆕
+    const res = await UsuarioService.getConectados();
+    if (res.success) {
+      const mapa = {};
+      res.data.forEach(u => { mapa[u.id] = true; });
+      setConectados(mapa);
+    }
+  };
 
   // Paginación
   const [currentPage, setCurrentPage] = useState(1);
@@ -29,6 +42,25 @@ const UsuarioList = () => {
 
   useEffect(() => { loadUsuarios(); }, []);
   useEffect(() => { filterUsuarios(); }, [searchTerm, usuarios]);
+
+  // 🆕 Estado de conexión en tiempo real
+  useEffect(() => {
+    loadConectados();
+    const cleanupConectado = addEventListener('usuario:conectado', (data) => {
+      setConectados(prev => ({ ...prev, [data.usuario_id]: true }));
+    });
+    const cleanupDesconectado = addEventListener('usuario:desconectado', (data) => {
+      setConectados(prev => {
+        const nuevo = { ...prev };
+        delete nuevo[data.usuario_id];
+        return nuevo;
+      });
+    });
+    return () => {
+      cleanupConectado();
+      cleanupDesconectado();
+    };
+  }, [addEventListener]);
 
   const loadUsuarios = async () => {
     setIsLoading(true);
@@ -132,8 +164,10 @@ const UsuarioList = () => {
               <tr>
                 <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">#</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">Nombre</th>
+                <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 border-b">En línea</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">Email</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">Perfil</th>
+                <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 border-b">Arqueo login</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">Activo</th>
                 <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 border-b">Acciones</th>
               </tr>
@@ -141,16 +175,29 @@ const UsuarioList = () => {
             <tbody>
               {currentItems.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="px-4 py-8 text-center text-gray-500">No se encontraron usuarios</td>
+                  <td colSpan="8" className="px-4 py-8 text-center text-gray-500">No se encontraron usuarios</td>
                 </tr>
               ) : (
                 currentItems.map((u, i) => (
                   <tr key={u.id} className="border-b hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm">{indexOfFirst + i + 1}</td>
                     <td className="px-4 py-3 text-sm font-medium">{u.nombre}</td>
+                    <td className="px-4 py-3 text-center">
+                      {conectados[u.id] ? (
+                        <span className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-green-700 bg-green-100 rounded-full" title="En línea ahora">
+                          <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                          En línea
+                        </span>
+                      ) : (
+                        <span className="text-xs text-gray-400">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-sm">{u.email}</td>
                     <td className="px-4 py-3 text-sm">
                         {u.perfil ? u.perfil.nombre : 'Sin perfil'}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-center">
+                      {u.ultimo_arqueo_login != null ? `#${u.ultimo_arqueo_login}` : '—'}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${u.activo ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>

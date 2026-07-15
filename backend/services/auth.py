@@ -11,6 +11,7 @@ from config.security import (
     ACCESS_TOKEN_EXPIRE_MINUTES
 )
 from repositories.usuario import UsuarioRepository
+from repositories.arqueo import ArqueoRepository  # 🆕
 from models.usuario import UsuarioDB
 from models.perfil import PerfilDB
 from schemas.auth import Token, TokenRefresh
@@ -19,7 +20,9 @@ import json
 
 class AuthService:
     def __init__(self, db: Session):
+        self.db = db  # 🆕 se necesita para actualizar el usuario tras el login
         self.repository = UsuarioRepository(UsuarioDB, db)
+        self.arqueo_repo = ArqueoRepository(db)  # 🆕
     
     def authenticate_user(self, email: str, password: str):
         user = self.repository.get_by_email(email)
@@ -58,6 +61,20 @@ class AuthService:
             data={"sub": user.email, "user_id": user.id}
         )
 
+        # 🆕 Guardar el arqueo activo en el momento de este login (best-effort:
+        # si no hay arqueo activo configurado, no se bloquea el login por esto).
+        arqueo_actual = None
+        try:
+            arqueo_row = self.arqueo_repo.get_current()
+            if arqueo_row and arqueo_row.numero:
+                arqueo_actual = int(arqueo_row.numero)
+                user.ultimo_arqueo_login = arqueo_actual
+                self.db.add(user)
+                self.db.commit()
+                self.db.refresh(user)
+        except Exception as e:
+            print(f"⚠️ No se pudo guardar el arqueo de login (no crítico): {e}")
+
         # ← Nuevo: incluir perfil y permisos
         perfil = user.perfil
         permisos = []
@@ -79,7 +96,8 @@ class AuthService:
                 "nombre": user.nombre,
                 "email": user.email,
                 "perfil": PerfilResponse.from_orm(perfil) if perfil else None,
-                "permisos": permisos
+                "permisos": permisos,
+                "arqueo_login": arqueo_actual  # 🆕 se devuelve para que el frontend lo use al instante
             }
         }
     

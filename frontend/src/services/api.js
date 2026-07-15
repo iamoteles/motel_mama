@@ -62,7 +62,7 @@ export const apiRequest = async (endpoint, options = {}) => {
     if (!response.ok) {
       throw {
         status: response.status,
-        message: data?.message || 'Error en la petición',
+        message: data?.detail?.message || data?.detail || data?.message || 'Error en la peticion',
         data: data
       };
     }

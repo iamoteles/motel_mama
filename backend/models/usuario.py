@@ -13,4 +13,5 @@ class UsuarioDB(Base):
     activo = Column(Boolean, default=True)
     fecha_creacion = Column(DateTime, default=datetime.now)
     perfil_id = Column(Integer, ForeignKey("perfiles.id"), nullable=True)
+    ultimo_arqueo_login = Column(Integer, nullable=True)  # 🆕 arqueo activo en el momento del último login
     perfil = relationship("PerfilDB", back_populates="usuarios")

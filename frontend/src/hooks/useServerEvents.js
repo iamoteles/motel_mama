@@ -9,6 +9,17 @@ const SSE_URL = 'http://localhost:8000/sse/events';
 //const SSE_URL = 'http://69.62.66.165:8000/sse/events';
 // Para producción, cambia a: 'https://tu-api.com/sse/events'
 
+// 🆕 EventSource no permite mandar headers custom (Authorization), así que el
+// token viaja como query param. AJUSTA ESTA FUNCIÓN si tu app guarda el token
+// bajo otra llave de localStorage (revisa tu services/api.js para confirmar).
+const getStoredToken = () => {
+  return (
+    localStorage.getItem('access_token') ||
+    localStorage.getItem('token') ||
+    null
+  );
+};
+
 export const useServerEvents = () => {
   const eventSourceRef = useRef(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -16,10 +27,12 @@ export const useServerEvents = () => {
   const [clientId, setClientId] = useState(null);
 
   useEffect(() => {
-    console.log('🔌 Intentando conectar a SSE:', SSE_URL);
+    const token = getStoredToken();
+    const sseUrl = token ? `${SSE_URL}?token=${encodeURIComponent(token)}` : SSE_URL;
+    console.log('🔌 Intentando conectar a SSE:', SSE_URL, token ? '(con token)' : '(sin token)');
 
     // Crear conexión SSE
-    const eventSource = new EventSource(SSE_URL);
+    const eventSource = new EventSource(sseUrl);
     eventSourceRef.current = eventSource;
 
     // Evento de conexión exitosa

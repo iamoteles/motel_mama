@@ -4,6 +4,7 @@ from repositories.venta import VentaRepository
 from repositories.estado_habitacion import EstadoHabitacionRepository
 from repositories.habitacion_producto_temp import HabitacionProductoTempRepository
 from repositories.producto import ProductoRepository
+from repositories.arqueo import ArqueoRepository
 from models.venta import VentaDB
 from models.venta_producto import VentaProductoDB
 from models.producto import ProductoDB
@@ -22,6 +23,16 @@ class VentaService:
         self.estado_repo = EstadoHabitacionRepository(db)
         self.producto_temp_repo = HabitacionProductoTempRepository(db)
         self.producto_repo = ProductoRepository(ProductoDB, db)
+        self.arqueo_repo = ArqueoRepository(db)
+
+    def _get_arqueo_actual(self) -> int:
+        arqueo_actual = self.arqueo_repo.get_current()
+        if not arqueo_actual or not arqueo_actual.numero:
+            raise HTTPException(
+                status_code=400,
+                detail="No hay un arqueo activo configurado"
+            )
+        return int(arqueo_actual.numero)
     
     def facturar(self, data: dict):
         """Generar factura y guardar venta"""
@@ -35,7 +46,8 @@ class VentaService:
             nequi = data["nequi"]
             datafono = data["datafono"]
             amanecida_activa = data["amanecida_activa"]
-            arqueo = data["arqueo"]
+            reserva = data.get("reserva", None)
+            arqueo = self._get_arqueo_actual()
             products = data.get("products", [])
             id_usuario_accion = data.get("id_usuario")
             
@@ -66,6 +78,7 @@ class VentaService:
                 nequi=nequi,
                 datafono=datafono,
                 amanecida_activa=amanecida_activa,
+                reserva=reserva,
                 arqueo=arqueo
             )
             self.db.add(nueva_venta)
@@ -176,6 +189,7 @@ class VentaService:
                         "nequi": float(nequi),
                         "datafono": float(datafono),
                         "amanecida_activa": amanecida_activa,
+                        "reserva": reserva,
                         "hourlyRate": float(hourly_rate),
                         "invoice": invoice_number,
                     },

@@ -51,17 +51,19 @@ const PermisosModal = ({ isOpen, onClose, perfil }) => {
   };
 
   const accionesPara = (m) => {
-    const esCrud = ['empleados','usuarios','perfiles','productos','proveedores','tipo-habitacion','habitacion','tipo-gasto','regimen','gastos','caja_menor'].includes(m);
+    const esCrud = ['empleados','usuarios','perfiles','productos','proveedores','tipo-habitacion','habitacion','tipo-gasto','regimen','gastos','caja_menor','tipo_reserva','reservar'].includes(m);
     return esCrud ? ['listar','adicionar','editar','borrar'] : ['listar','editar'];
   };
 
   // Agrupa módulos por sección (menú)
   const secciones = {
+  'Dashboard': ['dashboard'],
   'Habitaciones': ['habitaciones'],
   'Movimiento': ['patio', 'sacar_stock'],
+  'Reservas': ['tipo_reserva', 'reservar'],
   'Caja': ['caja_menor', 'cerrar_arqueo', 'gastos'],
   'Informacion Gnral': ['empleados', 'productos', 'proveedores', 'tipo-habitacion', 'habitacion', 'tipo-gasto', 'regimen'],
-  'Reportes': ['reporte_gastos', 'reporte_arqueo', 'reporte_historialh'],
+  'Reportes': ['reporte_gastos', 'reporte_arqueo', 'reporte_historialh', 'reporte_vproductos', 'reporte_entradas_habitaciones', 'reporte_entradas_mensual'],
   'Administracion': ['usuarios', 'perfiles', 'reportes_programado'],
   'Configuracion': ['limpiar-hab', 'empresa']
 };

@@ -24,7 +24,8 @@ class UsuarioResponse(UsuarioBase):
     id: int
     activo: bool
     fecha_creacion: datetime
+    ultimo_arqueo_login: Optional[int] = None  # 🆕
     perfil: Optional[PerfilResponse] = None
-    
-class Config:
-    from_attributes = True
+
+    class Config:
+        from_attributes = True

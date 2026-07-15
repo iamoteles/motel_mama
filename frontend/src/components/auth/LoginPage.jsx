@@ -102,9 +102,10 @@ const LoginPage = () => {
             const ordenModulos = [
               'habitaciones',
               'patio', 'sacar_stock',  // Movimiento
+              'tipo_reserva', 'reservar', //Reservas
               'caja_menor', 'cerrar_arqueo', 'gastos',  // Caja
               'empleados', 'productos', 'proveedores', 'tipo-habitacion', 'habitacion', 'tipo-gasto', 'regimen',  // Información General
-              'reporte_gastos', 'reporte_arqueo', 'reporte_historialh',  // Reportes
+              'reporte_gastos', 'reporte_arqueo', 'reporte_historialh', 'reporte_vproductos', 'reporte_entradas_habitaciones',  // Reportes
               'usuarios', 'perfiles', 'reportes_programado',  // Administración
               'limpiar-hab', 'empresa'  // Configuración
             ];

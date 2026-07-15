@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from config.database import get_db
 from config.security import TokenDep, verify_password, get_password_hash
+from config.sse_manager import sse_manager  # 🆕
 from services.usuario import UsuarioService
 from services.auth import AuthService
 from schemas.usuario import UsuarioCreate, UsuarioUpdate, UsuarioResponse
@@ -39,6 +40,13 @@ def listar_usuarios(skip: int = 0, limit: int = 100, db: DbSession = None, curre
 @router.get("/me", response_model=UsuarioResponse)
 def obtener_perfil(current_user: CurrentUser):
     return current_user
+
+# 🆕 Lista de usuarios actualmente conectados vía SSE (en tiempo real).
+# IMPORTANTE: va antes de "/{usuario_id}" para que FastAPI no intente
+# interpretar "conectados" como un usuario_id.
+@router.get("/conectados/lista")
+def usuarios_conectados(current_user: CurrentUser):
+    return sse_manager.get_connected_users()
 
 @router.get("/{usuario_id}", response_model=UsuarioResponse)
 def obtener_usuario(usuario_id: int, db: DbSession, current_user: CurrentUser):

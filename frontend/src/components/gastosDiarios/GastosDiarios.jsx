@@ -7,12 +7,12 @@ import GastosProveedoresService from '../../services/GastosProveedoresService';
 import GastosEmpleadosService from '../../services/GastosEmpleadosService';
 import GastosOtrosService from '../../services/GastosOtrosService';
 import ArqueoService from '../../services/ArqueoService';
+import { useArqueo } from '../../context/ArqueoContext';
 
 const GastosDiarios = () => {
-  const getArqueoActual = () => parseInt(localStorage.getItem('numero_arqueo')) || null;
+  const { arqueoActivo: arqueoId, loading: loadingArqueo, refrescarArqueo } = useArqueo(); // 🆕
   const [activeTab, setActiveTab] = useState('proveedores');
   const [showResumen, setShowResumen] = useState(true);
-  const [arqueoId] = useState(getArqueoActual()); // <-- cambia esto por el arqueo real
   const [resumen, setResumen] = useState({
     caja: 0,
     proveedores: 0,
@@ -31,6 +31,7 @@ const GastosDiarios = () => {
   const [disponible, setDisponible] = useState(0);
 
   const calcular = async () => {
+    if (!arqueoId) return; // 🆕 validar arqueo antes de listar/calcular
     const [cajaRes, prov, emp, otr] = await Promise.all([
       ArqueoService.getTotalCaja(arqueoId),
       GastosProveedoresService.getGastos(arqueoId),
@@ -50,12 +51,15 @@ const GastosDiarios = () => {
     setDisponible(caja - gastado);   // <-- saldo libre
   };
 
-  useEffect(() => { calcular(); }, [arqueoId]);
-
+  // 🆕 Al entrar a la vista, refrescar el arqueo activo contra el backend
+  // (por si se cerró mientras el usuario no estaba en esta pantalla) y luego calcular.
+  useEffect(() => {
+    refrescarArqueo();
+  }, []);
 
   useEffect(() => {
-    calcular(arqueoId);
-  }, []);
+    if (!loadingArqueo) calcular();
+  }, [loadingArqueo, arqueoId]);
 
   return (
     <div className="h-full flex flex-col bg-gray-50 p-6">

@@ -6,8 +6,10 @@ import BotonLimpiarHabitaciones from './BotonLimpiarHabitaciones';
 import { useAppContext } from '../../context/AppContext';
 import { useModal } from '../common/ModalComponents';
 import HabitacionesService from '../../services/HabitacionesService';
+import ReservaService from '../../services/ReservaService';
 import { getUserData } from '../../utils/getUserData';
 import { usePermisos } from '../../hooks/usePermisos';
+import { CalendarCheck, X, Shield } from 'lucide-react';
 
 const RoomsGrid = () => {
   const permisos = usePermisos('habitaciones');
@@ -26,6 +28,12 @@ const RoomsGrid = () => {
   
   // 🆕 Estado de bloqueos
   const [lockedRooms, setLockedRooms] = useState({});
+  const [reservationPrompt, setReservationPrompt] = useState({
+    isOpen: false,
+    room: null,
+    user: null,
+    reservas: []
+  });
 
   useEffect(() => {
     if (isConnected) {
@@ -121,6 +129,49 @@ const RoomsGrid = () => {
     return () => window.removeEventListener('recargarHabitaciones', handleRecargar);
   }, [recargarHabitaciones]);
 
+  const formatReservaFecha = (iso) => {
+    if (!iso) return '--';
+    return new Date(iso).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' });
+  };
+
+  const formatReservaMinutos = (minutos) => {
+    const total = parseInt(minutos, 10) || 0;
+    if (total < 60) return `${total} min`;
+    const horas = Math.floor(total / 60);
+    const resto = total % 60;
+    return resto ? `${horas}h ${resto}min` : `${horas}h`;
+  };
+
+  const ingresarHabitacion = async (room, currentUser, opciones = {}) => {
+    const result = await HabitacionesService.ocuparHabitacionConReserva(room.id, currentUser.id, opciones);
+    if (result.success) {
+      setReservationPrompt({ isOpen: false, room: null, user: null, reservas: [] });
+      await recargarHabitaciones();
+      return;
+    }
+    showAlert('Error', result.error, 'error');
+  };
+
+  const abrirReservasProximas = async (room, currentUser, reservasIniciales = []) => {
+    let reservas = reservasIniciales;
+    if (!reservas.length && room.tipo?.id) {
+      const reservasResult = await ReservaService.getReservasProximasPorTipo(room.tipo.id);
+      if (reservasResult.success) reservas = reservasResult.data;
+    }
+
+    if (reservas.length === 1) {
+      await ingresarHabitacion(room, currentUser, { reservaId: reservas[0].id });
+      return;
+    }
+
+    setReservationPrompt({
+      isOpen: true,
+      room,
+      user: currentUser,
+      reservas
+    });
+  };
+
   // 🆕 MANEJAR CLICK CON VERIFICACIÓN DE BLOQUEO
   const handleRoomClick = async (room) => {
     // 🆕 OBTENER USUARIO ACTUAL
@@ -140,15 +191,28 @@ const RoomsGrid = () => {
 
     if (room.status === 'available') {
       try {
-        // 🆕 Usar servicio directamente
-        const result = await HabitacionesService.ocuparHabitacion(room.id, currentUser.id);
-        
+        // 🆕 Intentar ocupar; el backend avisa si hay reservas próximas de este tipo
+        const result = await HabitacionesService.ocuparHabitacionConReserva(room.id, currentUser.id);
+
         if (result.success) {
           console.log('✅ Habitación ocupada');
-          await recargarHabitaciones();  // Refrescar lista
-        } else {
-          showAlert('Error', result.error, 'error');
+          await recargarHabitaciones();
+          return;
         }
+
+        // Si el backend devolvió reservas en conflicto, abrir el modal de selección
+        if (result.reservas && result.reservas.length > 0) {
+          setReservationPrompt({
+            isOpen: true,
+            room,
+            user: currentUser,
+            reservas: result.reservas
+          });
+          return;
+        }
+
+        // Cualquier otro error real, no relacionado a reservas
+        showAlert('Error', result.error, 'error');
       } catch (error) {
         console.error('Error al ocupar habitación:', error);
         showAlert('Error', error.message, 'error');
@@ -253,12 +317,87 @@ const RoomsGrid = () => {
             <RoomCard
               key={room.id}
               room={room}
-              onClick={() => handleRoomClick(room)}
+              onDoubleClick={() => handleRoomClick(room)}
               lockedBy={lockedRooms[room.id]?.locked_by}
+              tieneReservaProxima={room.tiene_reserva_proxima}
             />
           ))}
         </div>
       </div>
+
+      {/* 🆕 Modal de reservas próximas al ingresar una habitación disponible */}
+      {reservationPrompt.isOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-4 flex items-center justify-between">
+              <h3 className="text-lg font-bold flex items-center gap-2">
+                <CalendarCheck className="w-5 h-5" />
+                Reservas próximas · Habitación {reservationPrompt.room?.id}
+              </h3>
+              <button
+                onClick={() => setReservationPrompt({ isOpen: false, room: null, user: null, reservas: [] })}
+                className="p-1.5 hover:bg-white/20 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3 max-h-[50vh] overflow-y-auto">
+              <p className="text-sm text-gray-600">
+                Hay reservas de este tipo de habitación dentro de la próxima hora:
+              </p>
+
+              {reservationPrompt.reservas.map((reserva) => (
+                <div
+                  key={reserva.id}
+                  className="border-2 border-gray-200 rounded-lg p-3 flex items-center justify-between gap-3 hover:border-blue-300 transition"
+                >
+                  <div>
+                    <p className="font-semibold text-gray-800">
+                      {reserva.nombre_cliente || 'Sin nombre'}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {formatReservaFecha(reserva.fecha_entrada)} · {formatReservaMinutos(reserva.minutos)}
+                    </p>
+                    {reserva.telefono && (
+                      <p className="text-xs text-gray-400">{reserva.telefono}</p>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => ingresarHabitacion(reservationPrompt.room, reservationPrompt.user, { reservaId: reserva.id })}
+                    className="px-3 py-1.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 whitespace-nowrap"
+                  >
+                    Ingresar esta
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-gray-100 p-4 flex flex-col sm:flex-row gap-2 sm:gap-3 justify-end">
+              <button
+                onClick={() => setReservationPrompt({ isOpen: false, room: null, user: null, reservas: [] })}
+                className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 font-semibold"
+              >
+                Cancelar
+              </button>
+              {reservationPrompt.reservas.length === 1 && (
+                <button
+                  onClick={() => ingresarHabitacion(reservationPrompt.room, reservationPrompt.user, { reservaId: reservationPrompt.reservas[0].id })}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold flex items-center justify-center gap-2"
+                >
+                  <CalendarCheck className="w-4 h-4" /> Ingresar reserva
+                </button>
+              )}
+              <button
+                onClick={() => ingresarHabitacion(reservationPrompt.room, reservationPrompt.user, { ignorarReserva: true })}
+                className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 font-semibold"
+              >
+                No importa
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ModalComponents />
     </>

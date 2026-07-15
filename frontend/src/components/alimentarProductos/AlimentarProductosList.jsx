@@ -4,6 +4,7 @@ import { Plus, Search, ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import AlimentarProductosModal from './AlimentarProductosModal';
 import AlimentarProductosService from '../../services/AlimentarProductosService';
 import { usePermisos } from '../../hooks/usePermisos';
+import { useArqueo } from '../../context/ArqueoContext';
 
 const AlimentarProductosList = () => {
   const permisos = usePermisos('sacar_stock');
@@ -15,7 +16,7 @@ const AlimentarProductosList = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [numeroArqueo, setNumeroArqueo] = useState(null);
+  const { arqueoActivo: numeroArqueo, loading: loadingArqueo } = useArqueo(); // 🆕
   
   // Paginación
   const [currentPage, setCurrentPage] = useState(1);
@@ -23,12 +24,10 @@ const AlimentarProductosList = () => {
   const [totalItems, setTotalItems] = useState(0);
 
   useEffect(() => {
-    const arqueo = AlimentarProductosService.getNumeroArqueo();
-    setNumeroArqueo(arqueo);
-    if (arqueo) {
-      loadProductos();
+    if (!loadingArqueo && numeroArqueo) {
+      loadProductos(); // 🆕 valida arqueo (del contexto) antes de listar
     }
-  }, []);
+  }, [loadingArqueo, numeroArqueo]);
 
   useEffect(() => {
     filterProductos();
@@ -37,8 +36,7 @@ const AlimentarProductosList = () => {
   const loadProductos = async () => {
     setIsLoading(true);
     try {
-      const arqueo = AlimentarProductosService.getNumeroArqueo();
-      const result = await AlimentarProductosService.getProductosPorArqueo(arqueo);
+      const result = await AlimentarProductosService.getProductosPorArqueo(numeroArqueo);
       
       if (result.success && Array.isArray(result.data)) {
         setProductos(result.data);
@@ -144,7 +142,9 @@ const AlimentarProductosList = () => {
         {puedeEditar && (          
           <button
             onClick={() => setShowModal(true)}
-            className="flex items-center justify-center gap-2 px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-semibold whitespace-nowrap"
+            disabled={!numeroArqueo}
+            title={!numeroArqueo ? 'No hay un arqueo activo' : undefined}
+            className="flex items-center justify-center gap-2 px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-semibold whitespace-nowrap disabled:bg-gray-400 disabled:cursor-not-allowed"
           >
             <Plus className="w-5 h-5" />
             Alimentar Productos

@@ -5,6 +5,7 @@ import ProveedorService from '../../../services/ProveedorService';
 import ProductoService from '../../../services/ProductoService';
 import GastosProveedoresService from '../../../services/GastosProveedoresService';
 import { useModal } from '../../common/ModalComponents';
+import { useArqueo } from '../../../context/ArqueoContext';
 
 // Modal de selección de productos para agregar stock
 const ProductosStockModal = ({ isOpen, onClose, onSaveComplete, formData }) => {
@@ -16,6 +17,7 @@ const ProductosStockModal = ({ isOpen, onClose, onSaveComplete, formData }) => {
   
   // ✅ Hook de modales del sistema existente
   const { showAlert, ModalComponents } = useModal();
+  const { arqueoActivo } = useArqueo(); // 🆕
 
   useEffect(() => {
     if (isOpen) {
@@ -76,18 +78,21 @@ const ProductosStockModal = ({ isOpen, onClose, onSaveComplete, formData }) => {
       return;
     }
 
+    if (!arqueoActivo) { // 🆕 validar arqueo antes de guardar (antes defaulteaba a 1 silenciosamente)
+      showAlert('Error', 'No hay un arqueo activo. No se puede guardar el gasto.', 'error');
+      return;
+    }
+
     setIsSaving(true);
 
     try {
-      const arqueoActual = parseInt(localStorage.getItem('numero_arqueo')) || 1;
-
       // 1. Body nuevo para el endpoint /con-productos
       const payload = {
         id_proveedor: formData.id_proveedor.value || formData.id_proveedor,
         factura: formData.factura,
         monto: parseFloat(formData.monto),
         credito: parseFloat(formData.credito || 0),
-        arqueo: arqueoActual,
+        arqueo: arqueoActivo,
         productos: selectedProducts.map(p => ({
           code: String(p.id),
           description: p.nombre,

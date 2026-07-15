@@ -28,6 +28,7 @@ class VentaBase(BaseModel):
 
 class VentaCreate(VentaBase):
     products: List[ProductoVentaCreate] = []
+    reserva: Optional[int] = None
 
 class VentaResponse(VentaBase):
     id: int
@@ -35,6 +36,7 @@ class VentaResponse(VentaBase):
     products_total: Decimal
     total: Decimal
     created_at: datetime
+    reserva: Optional[int] = None
     
     class Config:
         from_attributes = True

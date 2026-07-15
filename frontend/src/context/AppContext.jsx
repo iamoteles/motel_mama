@@ -77,11 +77,13 @@ useEffect(() => {
           
           // Orden jerárquico de módulos navegables (mismo orden que LoginPage)
           const ordenModulos = [
+            'dashboard',
             'habitaciones',
             'patio', 'sacar_stock',
+            'tipo_reserva',
             'caja_menor', 'cerrar_arqueo', 'gastos',
             'empleados', 'productos', 'proveedores', 'tipo-habitacion', 'habitacion', 'tipo-gasto', 'regimen',
-            'reporte_gastos', 'reporte_arqueo', 'reporte_historialh',
+            'reporte_gastos', 'reporte_arqueo', 'reporte_historialh', 'reporte_vproductos', 'reporte_entradas_habitaciones', 'reporte_entradas_mensual',
             'usuarios', 'perfiles', 'reportes_programado',
             'limpiar-hab', 'empresa'
           ];
@@ -123,11 +125,13 @@ useEffect(() => {
     if (!tieneHabitaciones) {
       // Orden jerárquico de módulos navegables
       const ordenModulos = [
+        'dasboard',
         'habitaciones',
         'patio', 'sacar_stock',
+        'tipo_reserva', 'reservar',
         'caja_menor', 'cerrar_arqueo', 'gastos',
         'empleados', 'productos', 'proveedores', 'tipo-habitacion', 'habitacion', 'tipo-gasto', 'regimen',
-        'reporte_gastos', 'reporte_arqueo', 'reporte_historialh',
+        'reporte_gastos', 'reporte_arqueo', 'reporte_historialh', 'reporte_vproductos', 'reporte_entradas_habitaciones', 'reporte_entradas_mensual',
         'usuarios', 'perfiles', 'reportes_programado',
         'limpiar-hab', 'empresa'
       ];

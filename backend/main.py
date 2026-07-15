@@ -9,6 +9,7 @@ from routes import (
     proveedor,
     empleado,
     tipo_habitacion,
+    tipo_habitacion_reserva,
     producto,
     habitacion,
     empresa,
@@ -24,7 +25,12 @@ from routes import (
     gastos_proveedores,
     habitaciones,
     venta,
+    reserva,
     caja_menor,
+    venta_productos,
+    reporte_entradas_habitaciones,
+    reporte_entradas_mensual,
+    dashboard,
     resumen_arqueo,
     arqueo_cierre
 )
@@ -110,12 +116,22 @@ app.include_router(caja_menor.router)
 app.include_router(venta.router_venta)
 app.include_router(habitaciones.router)
 app.include_router(habitacion_historial.router)
+app.include_router(dashboard.router)
+# ******************************************************
+# Reserva
+app.include_router(tipo_habitacion_reserva.router)
+app.include_router(reserva.router)
 # ******************************************************
 # Arqueo
 app.include_router(arqueo.router)
 app.include_router(arqueo_router)
 app.include_router(resumen_arqueo.router)
 app.include_router(arqueo_cierre.router)
+# ******************************************************
+# Reportes
+app.include_router(venta_productos.router)
+app.include_router(reporte_entradas_habitaciones.router)
+app.include_router(reporte_entradas_mensual.router)
 # ******************************************************
 
 @app.get("/")

@@ -7,6 +7,7 @@ import PatioService from '../../services/PatioService';
 import ErrorModal from '../common/ErrorModal';
 import ConfirmDialog from '../common/ConfirmDialog';
 import { usePermisos } from '../../hooks/usePermisos';
+import { useArqueo } from '../../context/ArqueoContext';
 
 // Componente de Alerta mejorado
 const Alert = ({ type = 'info', message, onClose }) => {
@@ -62,7 +63,7 @@ const PatioSales = () => {
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorModal, setErrorModal] = useState({ isOpen: false, message: '' });
-  const [numeroArqueo, setNumeroArqueo] = useState(null);
+  const { arqueoActivo: numeroArqueo, loading: loadingArqueo } = useArqueo(); // 🆕
   
   // Estados para el panel de ventas
   const [ventas, setVentas] = useState([]);
@@ -80,9 +81,20 @@ const PatioSales = () => {
 
   useEffect(() => {
     loadProducts();
-    checkNumeroArqueo();
-    loadVentas();
   }, []);
+
+  // 🆕 Validar arqueo (desde el contexto) y cargar ventas cuando esté disponible
+  useEffect(() => {
+    if (loadingArqueo) return;
+    if (!numeroArqueo) {
+      setErrorModal({
+        isOpen: true,
+        message: 'No hay número de arqueo activo. Configure el arqueo antes de realizar ventas.'
+      });
+      return;
+    }
+    loadVentas();
+  }, [loadingArqueo, numeroArqueo]);
 
   const showAlert = (type, message, duration = 3000) => {
     setAlert({ type, message });
@@ -100,8 +112,7 @@ const PatioSales = () => {
   const loadVentas = async () => {
     setIsLoadingVentas(true);
     try {
-      const arqueoActual = parseInt(localStorage.getItem('numero_arqueo')) || null;
-      const result = await PatioService.getVentasPorArqueo(arqueoActual);
+      const result = await PatioService.getVentasPorArqueo(numeroArqueo);
       if (result.success && Array.isArray(result.data)) {
         setVentas(result.data);
       } else {
@@ -113,17 +124,6 @@ const PatioSales = () => {
     } finally {
       setIsLoadingVentas(false);
     }
-  };
-
-  const checkNumeroArqueo = () => {
-    const arqueo = PatioService.getNumeroArqueo();
-    if (!arqueo) {
-      setErrorModal({
-        isOpen: true,
-        message: 'No hay número de arqueo activo. Configure el arqueo antes de realizar ventas.'
-      });
-    }
-    setNumeroArqueo(arqueo);
   };
 
   const loadProducts = async () => {

@@ -4,9 +4,11 @@ from repositories.habitacion import HabitacionRepository
 from repositories.estado_habitacion import EstadoHabitacionRepository
 from repositories.habitacion_producto_temp import HabitacionProductoTempRepository
 from repositories.tipo_habitacion import TipoHabitacionRepository
+from repositories.reserva import ReservaRepository
 from models.habitacion import HabitacionDB
 from models.tipo_habitacion import TipoHabitacionDB
-from datetime import datetime
+from models.reserva import ReservaDB
+from datetime import datetime, timedelta
 import json
 import pytz
 
@@ -39,6 +41,7 @@ class HabitacionesService:
         self.estado_repo = EstadoHabitacionRepository(db)
         self.producto_temp_repo = HabitacionProductoTempRepository(db)
         self.tipo_repo = TipoHabitacionRepository(TipoHabitacionDB, db)
+        self.reserva_repo = ReservaRepository(ReservaDB, db)
     
     def get_all_estados(self):
         """Obtener todas las habitaciones con su estado actual"""
@@ -69,6 +72,7 @@ class HabitacionesService:
                 current_status = "available"
                 current_amanecida_activa = 0
                 current_amanecida_precio = None
+                reserva_data = None
                 
                 if estado:
                     current_status = estado.status
@@ -77,6 +81,19 @@ class HabitacionesService:
                     if estado.entry_time:
                         entry_time_str = estado.entry_time.strftime("%H:%M:%S")
                         time_str = entry_time_str
+                    if estado.reserva:
+                        reserva_data = self._reserva_to_dict(self.reserva_repo.get_by_id_with_tipo(estado.reserva))
+
+                # 🆕 Si está disponible, verificar si hay reservas de este tipo dentro de la próxima hora
+                tiene_reserva_proxima = False
+                if current_status == "available":
+                    colombia_datetime = get_colombia_datetime()
+                    reservas_proximas_hab = self.reserva_repo.get_reservas_activas_por_tipo_en_rango(
+                        hab.id_tipo_habitacion,
+                        colombia_datetime.replace(tzinfo=None),
+                        (colombia_datetime + timedelta(hours=1)).replace(tzinfo=None)
+                    )
+                    tiene_reserva_proxima = len(reservas_proximas_hab) > 0
                 
                 products = []
                 for p in productos_temp:
@@ -100,6 +117,8 @@ class HabitacionesService:
                     "time": time_str,
                     "amanecida_activa": current_amanecida_activa,
                     "amanecida_precio": current_amanecida_precio,
+                    "reserva": reserva_data,
+                    "tiene_reserva_proxima": tiene_reserva_proxima,
                     "products": products
                 }
                 
@@ -111,7 +130,26 @@ class HabitacionesService:
         
         return result
     
-    def ocupar_habitacion(self, id_habitacion: int, id_usuario: int):
+    def _reserva_to_dict(self, reserva):
+        if not reserva:
+            return None
+        tipo = reserva.tipo_habitacion_reserva.tipo_habitacion if reserva.tipo_habitacion_reserva else None
+        return {
+            "id": reserva.id,
+            "nombre_cliente": reserva.nombre_cliente,
+            "telefono": reserva.telefono,
+            "minutos": reserva.minutos,
+            "precio": reserva.precio,
+            "valor_pagado": reserva.valor_pagado,
+            "habitacion": reserva.habitacion,
+            "fecha_entrada": reserva.fecha_entrada.isoformat() if reserva.fecha_entrada else None,
+            "tipo_habitacion": {
+                "id": tipo.id,
+                "nombre": tipo.nombre,
+            } if tipo else None,
+        }
+
+    def ocupar_habitacion(self, id_habitacion: int, id_usuario: int, reserva_id: int | None = None, ignorar_reserva: bool = False):
         """
         Marcar habitación como ocupada y guardar usuario que la activó
         """
@@ -121,16 +159,39 @@ class HabitacionesService:
         if not habitacion:
             raise HTTPException(status_code=404, detail="Habitación no encontrada")
         
+        colombia_datetime = get_colombia_datetime()
+        reservas_proximas = self.reserva_repo.get_reservas_activas_por_tipo_en_rango(
+            habitacion.id_tipo_habitacion,
+            colombia_datetime.replace(tzinfo=None),
+            (colombia_datetime + timedelta(hours=1)).replace(tzinfo=None)
+        )
+        reserva_usada = None
+        if reserva_id:
+            reserva_usada = self.reserva_repo.get_by_id_with_tipo(reserva_id)
+            if not reserva_usada:
+                raise HTTPException(status_code=404, detail="Reserva no encontrada")
+            if not reserva_usada.tipo_habitacion_reserva or reserva_usada.tipo_habitacion_reserva.tipo_habitacion_id != habitacion.id_tipo_habitacion:
+                raise HTTPException(status_code=400, detail="La reserva no corresponde al tipo de habitacion seleccionado")
+
+        if reservas_proximas and not reserva_usada and not ignorar_reserva:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": "Hay reservas de este tipo de habitacion dentro de la proxima hora.",
+                    "reservas": [self._reserva_to_dict(reserva) for reserva in reservas_proximas],
+                }
+            )
+
         estado = self.estado_repo.get_by_habitacion(id_habitacion)
         
         # Obtener hora actual de Colombia
         colombia_time = get_colombia_time()
-        colombia_datetime = get_colombia_datetime()
         
         if estado:
             estado.status = "occupied"
             estado.entry_time = colombia_time
             estado.exit_time = None
+            estado.reserva = reserva_usada.id if reserva_usada else None
             estado.id_usuario_activo = id_usuario  # 🆕 GUARDAR USUARIO
             self.db.commit()
             self.db.refresh(estado)
@@ -139,12 +200,19 @@ class HabitacionesService:
                 id_habitacion=id_habitacion,
                 status="occupied",
                 entry_time=colombia_time,
+                reserva=reserva_usada.id if reserva_usada else None,
                 id_usuario_activo=id_usuario  # 🆕 GUARDAR USUARIO
             )
             self.db.add(nuevo_estado)
             self.db.commit()
             self.db.refresh(nuevo_estado)
             estado = nuevo_estado
+
+        if reserva_usada:
+            reserva_usada.estado = "en_uso"
+            reserva_usada.habitacion = habitacion.nombre  # 🆕 guardar en qué habitación se está usando
+            self.db.commit()
+            self.db.refresh(reserva_usada)
         
         # Notificar SSE
         sse_manager.broadcast_sync(
@@ -153,6 +221,7 @@ class HabitacionesService:
                 "roomId": id_habitacion,
                 "status": "occupied",
                 "entryTime": estado.entry_time.strftime("%H:%M:%S"),
+                "reserva": self._reserva_to_dict(reserva_usada),
                 "timestamp": colombia_datetime.isoformat()
             }
         )
@@ -162,7 +231,8 @@ class HabitacionesService:
         return {
             "id": id_habitacion,
             "status": "occupied",
-            "entryTime": estado.entry_time.strftime("%H:%M:%S")
+            "entryTime": estado.entry_time.strftime("%H:%M:%S"),
+            "reserva": self._reserva_to_dict(reserva_usada)
         }
     
     def actualizar_estado(self, id_habitacion: int, status: str):
@@ -180,7 +250,17 @@ class HabitacionesService:
         
         estado.status = status
         colombia_datetime = get_colombia_datetime()
-        
+
+        # 🆕 En cuanto se factura (la habitación pasa a "cleaning" o directo a "available"),
+        # la reserva usada se marca como "usado" de inmediato — no hace falta esperar
+        # a que termine el tiempo de limpieza.
+        if status in ("cleaning", "available") and estado.reserva:
+            reserva_usada = self.reserva_repo.get_by_id(estado.reserva)
+            if reserva_usada:
+                reserva_usada.estado = "usado"
+                self.db.add(reserva_usada)
+            estado.reserva = None
+
         if status == "available":
             estado.entry_time = None
             estado.exit_time = None

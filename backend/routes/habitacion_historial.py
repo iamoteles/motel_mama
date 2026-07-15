@@ -38,10 +38,10 @@ CurrentUser = Annotated[UsuarioResponse, Depends(get_current_user)]
 EMAIL_CONFIG = {
     "smtp_host": "smtp.gmail.com",
     "smtp_port": 587,
-    "smtp_user": "atencioa@gmail.com",
-    "smtp_password": "nlxvagvhctfnxdxr",
-    "from_email": "atencioa@gmail.com",
-    "from_name": "Sistema de Reportes"
+    "smtp_user": "iamoteles@gmail.com",
+    "smtp_password": "hqteusodnokxqzep",
+    "from_email": "iamoteles@gmail.com",
+    "from_name": "Motel mama - Sistema de Reportes"
 }
 
 # Importar scheduler

@@ -20,12 +20,18 @@ import ReportesProgramadosList from '../reportesProgramados/ReportesProgramadosL
 import ReporteGastosOtros from '../reportes/ReporteGastosOtros';
 import ReporteArqueos from '../reportes/ReporteArqueos';
 import ReporteHistorialHabitaciones from '../reportes/ReporteHistorialHabitaciones';
+import ReporteVentaProductos from '../reportes/ReporteVentaProductos';
+import ReporteEntradasHabitaciones from '../reportes/ReporteEntradasHabitaciones';
+import ReporteEntradasMensual from '../reportes/ReporteEntradasMensual';
+import Dashboard from '../reportes/Dashboard';
 import ConfigurationList from '../Configuration';
 import EmpresaConfig from '../empresa/EmpresaConfig';
 import { useAppContext } from '../../context/AppContext';
 import GastosDiarios from '../gastosDiarios/GastosDiarios';
 import CajaMenorList from '../cajaMenor/CajaMenorList';
 import CierreArqueo from '../arqueo/CierreArqueo';
+import TipoHabtacionReservaList from '../tipoHabitacionReserva/TipoHabitacionReservaList';
+import ReservasList from '../reservas/ReservasList';
 
 const MainLayout = () => {
   const { currentPage, userPermisos } = useAppContext();
@@ -53,6 +59,18 @@ const MainLayout = () => {
             <AlimentarProductosList />
           </div>
         );
+      case 'tipo_reserva':
+        return (
+          <div className="flex-1 overflow-hidden">
+            <TipoHabtacionReservaList />
+          </div>
+        );
+      case 'reservar':
+        return (
+          <div className="flex-1 overflow-hidden">
+            <ReservasList />
+          </div>
+        );  
       case 'proveedores':
         return (
           <div className="flex-1 overflow-hidden">
@@ -131,6 +149,30 @@ const MainLayout = () => {
             <ReporteHistorialHabitaciones />
           </div>
         );
+      case 'reporte_vproductos':
+        return (
+          <div className="flex-1 overflow-hidden">
+            <ReporteVentaProductos />
+          </div>
+        );
+      case 'reporte_entradas_habitaciones':
+        return (
+          <div className="flex-1 overflow-hidden">
+            <ReporteEntradasHabitaciones />
+          </div>
+        );
+      case 'reporte_entradas_mensual':
+        return (
+          <div className="flex-1 overflow-hidden">
+            <ReporteEntradasMensual />
+          </div>
+        );
+      case 'dashboard':
+        return (
+          <div className="flex-1 overflow-hidden">
+            <Dashboard />
+          </div>
+        );  
       case 'usuarios':
         return (
           <div className="flex-1 overflow-hidden">

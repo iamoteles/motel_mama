@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, Moon, Brush, Lock } from 'lucide-react';
+import { Clock, Moon, Brush, Lock, CalendarClock, CalendarCheck } from 'lucide-react';
 import { getUserData } from '../../utils/getUserData';
 
-const RoomCard = ({ room, onClick, lockedBy }) => {
+const RoomCard = ({ room, onDoubleClick, lockedBy, tieneReservaProxima }) => {
   const [minutosTranscurridos, setMinutosTranscurridos] = useState(0);
   const [currentStatus, setCurrentStatus] = useState(room.status);
 
@@ -64,7 +64,7 @@ const RoomCard = ({ room, onClick, lockedBy }) => {
 
   return (
     <button
-      onClick={onClick}
+      onDoubleClick={onDoubleClick}
       disabled={isLockedByOther}
       className={`relative p-3 sm:p-4 rounded-lg sm:rounded-xl shadow-lg transition transform hover:scale-105 flex flex-col items-center justify-center bg-gradient-to-br ${getStatusColor()} text-white min-h-[80px] sm:min-h-[100px] ${
         isLockedByOther ? 'opacity-60 cursor-not-allowed hover:scale-100' : ''
@@ -92,10 +92,28 @@ const RoomCard = ({ room, onClick, lockedBy }) => {
         </div>
       )}
 
+      {/* Icono de Ocupada por Reserva */}
+      {currentStatus === 'occupied' && room.reserva && (
+        <div
+          className="absolute top-2 left-2 flex items-center gap-1 bg-purple-500 rounded-full pl-1.5 pr-2 py-1 shadow-lg z-10"
+          title={`Reservada por ${room.reserva.nombre_cliente || 'cliente'} · ${room.reserva.minutos || 0} min`}
+        >
+          <CalendarCheck className="w-4 h-4 text-white" />
+          <span className="text-[10px] font-bold text-white">{room.reserva.minutos || 0}m</span>
+        </div>
+      )}
+
       {/* Icono de Amanecida */}
       {(room.amanecida_activa === true || room.amanecida_activa === 1) && currentStatus !== 'cleaning' && (
         <div className="absolute top-2 right-2 bg-yellow-400 rounded-full p-1.5 shadow-lg z-10 animate-pulse">
           <Moon className="w-5 h-5 text-yellow-900 fill-yellow-900" />
+        </div>
+      )}
+
+      {/* Icono de Reserva Próxima (solo si está disponible) */}
+      {currentStatus === 'available' && tieneReservaProxima && (
+        <div className="absolute top-2 right-2 bg-purple-500 rounded-full p-1.5 shadow-lg z-10" title="Tiene reserva próxima">
+          <CalendarClock className="w-5 h-5 text-white" />
         </div>
       )}
 

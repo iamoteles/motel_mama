@@ -1,6 +1,16 @@
 import { apiRequest } from './api';
 
 const ArqueoService = {
+  getArqueoActivo: async () => {
+    try {
+      const res = await apiRequest('/arqueo/activo', { method: 'GET' });
+      return { success: true, data: res }; // { numero_arqueo: 42 }
+    } catch (err) {
+      console.error('Error al obtener arqueo activo:', err);
+      return { success: false, error: err.message };
+    }
+  },
+  
   getTotalCaja: async (arqueoId) => {
     try {
       const res = await apiRequest(`/arqueo/total-caja?arqueo=${arqueoId}`, { method: 'GET' });

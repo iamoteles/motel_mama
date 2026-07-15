@@ -17,6 +17,11 @@ class ArqueoCierroDB(Base):
     venta_total = Column(Integer, nullable=False, default=0)
     ingreso_caja = Column(Integer, nullable=False, default=0)
     patio = Column(Integer, nullable=False, default=0)
+    reservas = Column(Integer, nullable=False, default=0)
+    reservas_efectivo = Column(Integer, nullable=False, default=0)
+    reservas_transferencia = Column(Integer, nullable=False, default=0)
+    reservas_datafono = Column(Integer, nullable=False, default=0)
+    reservas_web = Column(Integer, nullable=False, default=0)  # pago por pasarela/página web
     egreso_proveedor = Column(Integer, nullable=False, default=0)  # ✅ sin "s"
     egreso_empleado = Column(Integer, nullable=False, default=0)   # ✅ sin "s"
     egreso_otros = Column(Integer, nullable=False, default=0)

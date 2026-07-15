@@ -22,6 +22,7 @@ class VentaDB(Base):
     nequi = Column(Numeric(10, 2), nullable=True)
     datafono = Column(Numeric(10, 2), nullable=True)
     amanecida_activa = Column(Integer, nullable=True)
+    reserva = Column(Integer, nullable=True) 
     arqueo = Column(Integer, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(bogota_tz), onupdate=lambda: datetime.now(bogota_tz))
     

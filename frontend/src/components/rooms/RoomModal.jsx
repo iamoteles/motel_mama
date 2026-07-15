@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Trash2, Save, DollarSign, Moon } from 'lucide-react';
+import { X, Plus, Trash2, Save, DollarSign, Moon, CalendarCheck } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { useConfig } from '../../context/ConfigContext';
 import { getAvailableProducts, refreshProducts } from '../../data/products';
 import RoomService from '../../services/RoomService';
 import HabitacionesService from '../../services/HabitacionesService';
 import VentaService from '../../services/VentaService';
+import ArqueoService from '../../services/ArqueoService';
 import { useModal } from '../common/ModalComponents';
 import { getColombiaTime, calculateDuration } from '../../utils/colombiaTime';
 import AuthService from '../../services/AuthService'; 
@@ -94,6 +95,32 @@ const RoomModal = () => {
     return precios[rangos[rangos.length - 1].toString()];
   };
 
+  // 🆕 Suma minutos a una hora "HH:MM:SS" y devuelve "HH:MM" (con soporte multi-día)
+  const sumarMinutosAHora = (horaStr, minutosASumar) => {
+    if (!horaStr) return '--:--';
+    const [h, m] = horaStr.split(':').map(Number);
+    let totalMin = (h * 60 + m + minutosASumar) % (24 * 60);
+    const horas = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    return `${String(horas).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+  };
+
+  // 🆕 Formatea fecha_entrada de la reserva SIN pasar por Date/toLocaleString,
+  // para evitar que el navegador aplique su propio huso horario y cambie la hora / am-pm.
+  const formatFechaReservaSinTZ = (iso) => {
+    if (!iso) return '';
+    const [fecha, horaCompleta] = iso.split(/[T ]/);
+    if (!fecha || !horaCompleta) return iso;
+    const [anio, mes, dia] = fecha.split('-');
+    const hora = horaCompleta.substring(0, 5); // HH:MM
+    return `${dia}/${mes}/${anio.slice(2)} ${hora}`;
+  };
+
+  // 🆕 Datos derivados de la reserva (si la habitación se ingresó por reserva)
+  const reservaMinutos = selectedRoom?.reserva ? (parseInt(selectedRoom.reserva.minutos) || 0) : 0;
+  const dentroDeReserva = !!(selectedRoom?.reserva && !isAmanecida && currentDuration < reservaMinutos);
+  const minutosFacturables = selectedRoom?.reserva ? Math.max(0, currentDuration - reservaMinutos) : currentDuration;
+
   useEffect(() => {
     if (showRoomModal) {
       loadProducts();
@@ -154,7 +181,18 @@ const RoomModal = () => {
       setMostrarBotonEliminar(duration < 5);
       
       if (!isAmanecida) {
-        if (selectedRoom.tipo && selectedRoom.tipo.precios) {
+        if (selectedRoom.reserva) {
+          const minReserva = parseInt(selectedRoom.reserva.minutos) || 0;
+          if (duration < minReserva) {
+            // 🆕 Dentro del tiempo cubierto por la reserva: ya fue pagada al reservar, no suma al total
+            setHourlyRate(0);
+          } else if (selectedRoom.tipo && selectedRoom.tipo.precios) {
+            // 🆕 Se cumplió el tiempo reservado: a partir de aquí corre como un ingreso normal
+            const minutosExcedente = duration - minReserva;
+            const precioCalculado = calcularPrecioHabitacion(minutosExcedente, selectedRoom.tipo.precios);
+            setHourlyRate(precioCalculado);
+          }
+        } else if (selectedRoom.tipo && selectedRoom.tipo.precios) {
           const precioCalculado = calcularPrecioHabitacion(duration, selectedRoom.tipo.precios);
           setHourlyRate(precioCalculado);
         }
@@ -387,7 +425,24 @@ const RoomModal = () => {
         `El total pagado (${totalPagado.toLocaleString()}) no coincide con el total de la factura (${total.toLocaleString()})`,
         'error'
       );
+      setIsProcessingPayment(false);
       return;
+    }
+
+    const arqueoRes = await ArqueoService.getArqueoActivo();
+
+    if (!arqueoRes.success) {
+      showAlert('Error', 'No se pudo verificar el arqueo activo.', 'error');
+      setIsProcessingPayment(false);
+      return;
+    }
+
+    const arqueoActivo = arqueoRes.data.numero_arqueo;
+    const arqueoLocal  = parseInt(localStorage.getItem('numero_arqueo')) || null;
+
+    if (arqueoLocal !== arqueoActivo) {
+      console.warn(`⚠️ Arqueo desactualizado: local=${arqueoLocal}, activo=${arqueoActivo}`);
+      localStorage.setItem('numero_arqueo', arqueoActivo);
     }
 
     // 🔥 VALIDAR INVENTARIO ANTES DE FACTURAR
@@ -413,6 +468,7 @@ const RoomModal = () => {
         `No se puede facturar. Los siguientes productos exceden el inventario disponible:\n\n${mensajeError}`,
         'error'
       );
+      setIsProcessingPayment(false);
       return;
     }
 
@@ -429,9 +485,9 @@ const RoomModal = () => {
         efectivo: efectivo,
         nequi: nequi,
         datafono: datafono,
-        amanecida_activa: isAmanecida,
-        arqueo: parseInt(localStorage.getItem('numero_arqueo')) || 0,
+        amanecida_activa: parseInt(isAmanecida ? 1 : 0),
         id_usuario: currentUser ? currentUser.id : null,  // 🆕 AGREGAR
+        reserva: selectedRoom.reserva ? selectedRoom.reserva.id : 0,  // 🆕 id de la reserva usada, 0 si no hubo
         products: roomProducts.map(p => ({
           code: p.code,
           description: p.description,
@@ -466,7 +522,7 @@ const RoomModal = () => {
             ventaId: ventaId,
             products: [],
             isAmanecida: false,
-            amanecida_activa: false,
+            amanecida_activa: 0,
             time: null,
             entryTime: null
           };
@@ -624,7 +680,7 @@ const RoomModal = () => {
             invoice: null,
             products: [],
             isAmanecida: false,
-            amanecida_activa: false
+            amanecida_activa: 0
           };
         }
         return r;
@@ -664,6 +720,23 @@ const RoomModal = () => {
                     <span className="text-sm font-semibold">AMANECIDA - ${amanecidaPrice.toLocaleString()}</span>
                   </div>
                 ): null}
+                {selectedRoom.reserva ? (
+                  <div className="flex items-center gap-2 mt-2 bg-purple-500/30 rounded-lg px-3 py-1 w-fit">
+                    <CalendarCheck className="w-4 h-4" />
+                    <span className="text-sm font-semibold">
+                      RESERVADA{selectedRoom.reserva.nombre_cliente ? ` - ${selectedRoom.reserva.nombre_cliente}` : ''}
+                      {selectedRoom.reserva.fecha_entrada && (
+                        <> · {formatFechaReservaSinTZ(selectedRoom.reserva.fecha_entrada)}</>
+                      )}
+                      {reservaMinutos > 0 && (
+                        <> · {reservaMinutos} min (cubre hasta las {sumarMinutosAHora(selectedRoom.entryTime, reservaMinutos)})</>
+                      )}
+                      {selectedRoom.reserva.valor_pagado !== undefined && selectedRoom.reserva.valor_pagado !== null && (
+                        <> · ${parseFloat(selectedRoom.reserva.valor_pagado || 0).toLocaleString()}</>
+                      )}
+                    </span>
+                  </div>
+                ) : null}
               </div>
               <button onClick={handleCloseModal} className="p-1.5 sm:p-2 hover:bg-white/20 rounded-lg">
                 <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -856,10 +929,14 @@ const RoomModal = () => {
                   ): null}
 
                   <div className="bg-gray-50 rounded-lg p-2.5 space-y-1.5">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-gray-700">{isAmanecida ? 'Amanecida:' : `Tarifa (${currentDuration} min):`}</span>
-                      <span className="font-semibold text-gray-900">${hourlyRate.toLocaleString()}</span>
-                    </div>
+                    {!dentroDeReserva && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-gray-700">
+                          {isAmanecida ? 'Amanecida:' : `Tarifa (${minutosFacturables} min):`}
+                        </span>
+                        <span className="font-semibold text-gray-900">${hourlyRate.toLocaleString()}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-xs">
                       <span className="text-gray-700">Productos:</span>
                       <span className="font-semibold text-gray-900">${roomProducts.reduce((sum, p) => sum + (p.price * p.quantity), 0).toLocaleString()}</span>

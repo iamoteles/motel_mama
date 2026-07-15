@@ -376,6 +376,15 @@ def obtener_ultimo_arqueo_cierre(db: DbSession, current_user: CurrentUser):
         return {"numero": 0}
     return arqueo
 
+@router.get("/activo", operation_id="get_arqueo_activo")
+def obtener_arqueo_activo(db: DbSession, current_user: CurrentUser):
+    """
+    Obtener el numero de arqueo activo en formato usado por el frontend.
+    """
+    service = ArqueoService(db)
+    arqueo = service.get_current()
+    return {"numero_arqueo": int(arqueo.numero) if arqueo else 0}
+
 # ✅ Nombre de función único
 @router.get("/total-caja", response_model=float)
 def calcular_total_caja_por_arqueo(

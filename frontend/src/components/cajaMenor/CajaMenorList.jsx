@@ -5,6 +5,7 @@ import CajaMenorModal from './CajaMenorModal';
 import ErrorModal from '../common/ErrorModal';
 import ConfirmDialog from '../common/ConfirmDialog';
 import { usePermisos } from '../../hooks/usePermisos';
+import { useArqueo } from '../../context/ArqueoContext';
 
 const CajaMenorList = () => {
   const permisos = usePermisos('caja_menor');
@@ -12,6 +13,7 @@ const CajaMenorList = () => {
   const puedeEditar = permisos.includes('editar');
   const puedeAdicionar = permisos.includes('adicionar');
   const puedeBorrar = permisos.includes('borrar');
+  const { arqueoActivo, loading: loadingArqueo } = useArqueo(); // 🆕
   
   const [cajas, setCajas] = useState([]);
   const [filtered, setFiltered] = useState([]);
@@ -26,7 +28,9 @@ const CajaMenorList = () => {
   const [totalItems, setTotalItems] = useState(0);
   const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, item: null });
 
-  useEffect(() => { loadCajas(); }, []);
+  useEffect(() => {
+    if (!loadingArqueo && arqueoActivo) loadCajas(); // 🆕 valida arqueo antes de listar
+  }, [loadingArqueo, arqueoActivo]);
   useEffect(() => { filterCajas(); }, [searchTerm, cajas]);
 
   const loadCajas = async () => {
@@ -55,6 +59,10 @@ const CajaMenorList = () => {
   };
 
   const handleSave = async (data) => {
+    if (!arqueoActivo) { // 🆕 validar arqueo antes de guardar
+      setErrorModal({ isOpen: true, message: 'No hay un arqueo activo. No se puede guardar el registro.' });
+      return;
+    }
     setIsLoading(true);
     const res = selected
       ? await CajaMenorService.update(selected.id, data)
@@ -121,7 +129,9 @@ const CajaMenorList = () => {
         {puedeAdicionar && (
           <button
             onClick={() => { setSelected(null); setShowModal(true); }}
-            className="flex items-center justify-center gap-2 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold whitespace-nowrap"
+            disabled={!arqueoActivo}
+            title={!arqueoActivo ? 'No hay un arqueo activo' : undefined}
+            className="flex items-center justify-center gap-2 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold whitespace-nowrap disabled:bg-gray-400 disabled:cursor-not-allowed"
           >
             <Plus className="w-5 h-5" /> Nuevo Registro
           </button>

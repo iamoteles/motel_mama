@@ -13,6 +13,7 @@ class EstadoHabitacionUpdate(BaseModel):
     status: Optional[str] = Field(None, pattern="^(available|occupied|cleaning)$")
     entry_time: Optional[time] = None
     exit_time: Optional[time] = None
+    reserva: Optional[int] = None
 
 class EstadoHabitacionResponse(EstadoHabitacionBase):
     id: int
@@ -20,9 +21,9 @@ class EstadoHabitacionResponse(EstadoHabitacionBase):
     entry_time: Optional[time] = None
     exit_time: Optional[time] = None
     updated_at: datetime
-    # NUEVO: Agregar campos de amanecida
     amanecida_activa: bool = False
     amanecida_precio: Optional[float] = None
+    reserva: Optional[int] = None
     
     class Config:
         from_attributes = True

@@ -7,6 +7,7 @@ import GastosEmpleadosService from '../../services/GastosEmpleadosService';
 import GastosOtrosService from '../../services/GastosOtrosService';
 import { imprimirConsolidado } from '../../utils/imprimirArqueo'; // helper compartido
 import { usePermisos } from '../../hooks/usePermisos';
+import ReservaService from '../../services/ReservaService';
 
 // Alerta con botón de acción
 const AlertWithAction = ({ type, message, onAccept }) => {
@@ -109,6 +110,11 @@ const CierreArqueo = () => {
     datafono: 0,
     ingresoCaja: 0,
     patio: 0,
+    reservas: 0,
+    reservasEfectivo: 0,
+    reservasTransferencia: 0,
+    reservasDatafono: 0,
+    reservasWeb: 0,
     proveedor: 0,
     empleados: 0,
     otros: 0,
@@ -148,16 +154,36 @@ const CierreArqueo = () => {
         setLoadingDesglose(true);
         const arqueoId = parseInt(localStorage.getItem('numero_arqueo')) || null;
 
-        const [resumen, desgloseVentas, gastosProveedores, gastosEmpleados, gastosOtros] = await Promise.all([
+        const [resumen, desgloseVentas, gastosProveedores, gastosEmpleados, gastosOtros, reservasPagadas] = await Promise.all([
           CierreArqueoService.getResumen(arqueoId),
           CierreArqueoService.getDesgloseVentas(arqueoId),
           GastosProveedoresService.getGastos(arqueoId),
           GastosEmpleadosService.getGastos(arqueoId),
-          GastosOtrosService.getGastos(arqueoId)
+          GastosOtrosService.getGastos(arqueoId),
+          ReservaService.getTotalPagadoPorArqueo(arqueoId)
         ]);
 
         if (!desgloseVentas.success) {
           showAlert('error', 'No se pudo cargar el desglose de ventas.');
+        }
+
+        // 🆕 Validar el arqueo local contra el arqueo activo real en BD (mismo chequeo que al facturar/reservar)
+        let totalReservas = 0;
+        let reservasEfectivo = 0, reservasTransferencia = 0, reservasDatafono = 0, reservasWeb = 0;
+        if (reservasPagadas.success) {
+          totalReservas = reservasPagadas.data.total_valor_pagado || 0;
+          reservasEfectivo = reservasPagadas.data.efectivo || 0;
+          reservasTransferencia = reservasPagadas.data.transferencia || 0;
+          reservasDatafono = reservasPagadas.data.datafono || 0;
+          reservasWeb = reservasPagadas.data.web || 0;
+          if (!reservasPagadas.data.coincide_con_activo) {
+            console.warn(
+              `⚠️ Arqueo desactualizado: local=${reservasPagadas.data.arqueo_consultado}, activo=${reservasPagadas.data.arqueo_activo}`
+            );
+            localStorage.setItem('numero_arqueo', reservasPagadas.data.arqueo_activo);
+          }
+        } else {
+          showAlert('error', 'No se pudo verificar el total de reservas pagadas para este arqueo.');
         }
 
         // Calcular los montos de cada categoría de gastos
@@ -174,6 +200,11 @@ const CierreArqueo = () => {
           datafono: desgloseVentas.data?.total_datafono || 0,
           ingresoCaja: resumen.cajaMenor || 0,
           patio: resumen.patio || 0,
+          reservas: totalReservas,
+          reservasEfectivo: reservasEfectivo,
+          reservasTransferencia: reservasTransferencia,
+          reservasDatafono: reservasDatafono,
+          reservasWeb: reservasWeb,
           proveedor: proveedores,
           empleados: empleados,
           otros: otros,
@@ -182,7 +213,7 @@ const CierreArqueo = () => {
 
         setResumenData(newResumenData);
 
-        const totalIngresos = (resumen.ventas || 0) + (resumen.patio || 0) + (resumen.cajaMenor || 0);
+        const totalIngresos = (resumen.ventas || 0) + (resumen.patio || 0) + (resumen.cajaMenor || 0) + totalReservas;
         const totalEgresos = proveedores + empleados + otros;
 
         setTotales({ totalIngresos, totalEgresos });
@@ -212,9 +243,9 @@ const CierreArqueo = () => {
   }, [cierreData.cuadre]);
 
   const calcularTotales = () => {
-    const { ventas, ingresoCaja, patio, proveedor, empleados, otros } = resumenData;
+    const { ventas, ingresoCaja, patio, reservas, proveedor, empleados, otros } = resumenData;
 
-    const totalIngresos = (parseFloat(ventas) || 0) + (parseFloat(ingresoCaja) || 0) + (parseFloat(patio) || 0);
+    const totalIngresos = (parseFloat(ventas) || 0) + (parseFloat(ingresoCaja) || 0) + (parseFloat(patio) || 0) + (parseFloat(reservas) || 0);
     const totalEgresos = (parseFloat(proveedor) || 0) + (parseFloat(empleados) || 0) + (parseFloat(otros) || 0);
 
     setTotales({ totalIngresos, totalEgresos });
@@ -325,6 +356,11 @@ const CierreArqueo = () => {
         venta_total: ventaTotal,
         ingreso_caja: resumenData.ingresoCaja,
         patio: resumenData.patio,
+        reservas: resumenData.reservas,               // 🆕 total pagado en reservas de este arqueo
+        reservas_efectivo: resumenData.reservasEfectivo,
+        reservas_transferencia: resumenData.reservasTransferencia,
+        reservas_datafono: resumenData.reservasDatafono,
+        reservas_web: resumenData.reservasWeb,
         egreso_proveedor: resumenData.proveedor,
         egreso_empleado: resumenData.empleados,
         egreso_otros: resumenData.otros,
@@ -524,6 +560,7 @@ const CierreArqueo = () => {
                   <ResumenField label="Ventas" value={resumenData.ventas} onChange={(val) => handleResumenChange('ventas', val)} type="add" readOnly={true} />
                   <ResumenField label="Ingreso Caja" value={resumenData.ingresoCaja} onChange={(val) => handleResumenChange('ingresoCaja', val)} type="add" readOnly={true} />
                   <ResumenField label="Patio" value={resumenData.patio} onChange={(val) => handleResumenChange('patio', val)} type="add" readOnly={true} />
+                  <ResumenField label="Reservas" value={resumenData.reservas} onChange={(val) => handleResumenChange('reservas', val)} type="add" readOnly={true} />
                 </div>
 
                 <div className="ml-4 pl-3 border-l-2 border-green-300">
@@ -532,6 +569,16 @@ const CierreArqueo = () => {
                     <ResumenField label="Efectivo" value={resumenData.efectivo} onChange={(val) => handleResumenChange('efectivo', val)} type="neutral" readOnly={true} />
                     <ResumenField label="Nequi" value={resumenData.nequi} onChange={(val) => handleResumenChange('nequi', val)} type="neutral" readOnly={true} />
                     <ResumenField label="Datáfono" value={resumenData.datafono} onChange={(val) => handleResumenChange('datafono', val)} type="neutral" readOnly={true} />
+                  </div>
+                </div>
+
+                <div className="ml-4 pl-3 border-l-2 border-purple-300 mt-3">
+                  <p className="text-xs font-bold text-purple-600 mb-1.5 uppercase">Desglose de Reservas:</p>
+                  <div className="grid grid-cols-4 gap-2">
+                    <ResumenField label="Efectivo" value={resumenData.reservasEfectivo} onChange={(val) => handleResumenChange('reservasEfectivo', val)} type="neutral" readOnly={true} />
+                    <ResumenField label="Transferencia" value={resumenData.reservasTransferencia} onChange={(val) => handleResumenChange('reservasTransferencia', val)} type="neutral" readOnly={true} />
+                    <ResumenField label="Datáfono" value={resumenData.reservasDatafono} onChange={(val) => handleResumenChange('reservasDatafono', val)} type="neutral" readOnly={true} />
+                    <ResumenField label="Web" value={resumenData.reservasWeb} onChange={(val) => handleResumenChange('reservasWeb', val)} type="neutral" readOnly={true} />
                   </div>
                 </div>
               </div>

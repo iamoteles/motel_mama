@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import EmpleadosGastoModal from './EmpleadosGastoModal';
 import ConfirmDialog from '../../common/ConfirmDialog';
+import ErrorModal from '../../common/ErrorModal';
 import GastosEmpleadosService from '../../../services/GastosEmpleadosService';
 import { usePermisos } from '../../../hooks/usePermisos';
+import { useArqueo } from '../../../context/ArqueoContext';
 
 const EmpleadosGastoList = ({ onUpdate, disponible }) => {
   const permisos = usePermisos('gastos');
@@ -11,9 +13,11 @@ const EmpleadosGastoList = ({ onUpdate, disponible }) => {
   const puedeEditar = permisos.includes('editar');
   const puedeAdicionar = permisos.includes('adicionar');
   const puedeBorrar = permisos.includes('borrar');
+  const { arqueoActivo, loading: loadingArqueo } = useArqueo(); // 🆕
 
   const [gastos, setGastos] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  const [errorModal, setErrorModal] = useState({ isOpen: false, message: '' }); // 🆕
   
   // ✅ Estado para confirmación de eliminación
   const [deleteConfirm, setDeleteConfirm] = useState({
@@ -21,26 +25,31 @@ const EmpleadosGastoList = ({ onUpdate, disponible }) => {
     gasto: null
   });
 
-  const getArqueoActual = () => parseInt(localStorage.getItem('numero_arqueo')) || null;
-
   const load = async () => {
-    const res = await GastosEmpleadosService.getGastos(getArqueoActual());
+    if (!arqueoActivo) return; // 🆕 validar arqueo antes de listar
+    const res = await GastosEmpleadosService.getGastos(arqueoActivo);
     if (res.success) setGastos(res.data);
   };
 
   useEffect(() => {
-    if (puedeListar) {
+    if (puedeListar && !loadingArqueo && arqueoActivo) {
       load();
     }
-  }, [puedeListar]);
+  }, [puedeListar, loadingArqueo, arqueoActivo]);
 
   const handleSave = async (data) => {
-    const payload = { ...data, arqueo: getArqueoActual() };
+    if (!arqueoActivo) { // 🆕 validar arqueo antes de guardar
+      setErrorModal({ isOpen: true, message: 'No hay un arqueo activo. No se puede guardar el gasto.' });
+      return;
+    }
+    const payload = { ...data, arqueo: arqueoActivo };
     const res = await GastosEmpleadosService.createGasto(payload);
     if (res.success) {
       setGastos([...gastos, res.data]);
       setShowModal(false);
       onUpdate();
+    } else {
+      setErrorModal({ isOpen: true, message: res.error || 'Error al guardar el gasto' });
     }
   };
 
@@ -83,7 +92,9 @@ const EmpleadosGastoList = ({ onUpdate, disponible }) => {
         {puedeAdicionar && (
           <button
             onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            disabled={!arqueoActivo}
+            title={!arqueoActivo ? 'No hay un arqueo activo' : undefined}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4" /> Agregar
           </button>
@@ -141,6 +152,14 @@ const EmpleadosGastoList = ({ onUpdate, disponible }) => {
         cancelText="Cancelar"
         onConfirm={confirmDelete}
         onCancel={() => setDeleteConfirm({ isOpen: false, gasto: null })}
+      />
+
+      {/* 🆕 Modal de error */}
+      <ErrorModal
+        isOpen={errorModal.isOpen}
+        onClose={() => setErrorModal({ isOpen: false, message: '' })}
+        title="Error"
+        message={errorModal.message}
       />
     </div>
   );

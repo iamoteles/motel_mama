@@ -1,13 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Save, RefreshCw, Clock, Moon } from 'lucide-react';
+import { Settings, Save, RefreshCw, Clock, Moon, Database, CheckCircle, AlertTriangle, Shield } from 'lucide-react';
 import ConfigurationService from '../services/ConfigurationService';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { usePermisos } from '../hooks/usePermisos';
+import { useArqueo } from '../context/ArqueoContext';
 
 const Configuration = () => {
   const permisos = usePermisos('limpiar-hab');
   const puedeListar = permisos.includes('listar');
   const puedeEditar = permisos.includes('editar');
+  const { arqueoActivo, loading: loadingArqueo, error: errorArqueo, refrescarArqueo } = useArqueo(); // 🆕
+  const [actualizandoArqueo, setActualizandoArqueo] = useState(false); // 🆕
+
+  const handleActualizarArqueo = async () => { // 🆕
+    setActualizandoArqueo(true);
+    await refrescarArqueo();
+    setActualizandoArqueo(false);
+  };
 
   const [config, setConfig] = useState({
     cleanupTimeMinutes: 8,
@@ -179,6 +188,59 @@ const Configuration = () => {
 
         {/* Configuraciones */}
         <div className="space-y-6">
+          {/* 🆕 Arqueo Activo */}
+          <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
+            <div className="flex items-start gap-4">
+              <div className={`p-3 rounded-lg ${arqueoActivo ? 'bg-green-100' : 'bg-red-100'}`}>
+                <Database className={`w-6 h-6 ${arqueoActivo ? 'text-green-600' : 'text-red-600'}`} />
+              </div>
+              <div className="flex-1">
+                <h2 className="text-xl font-bold text-gray-800 mb-2">
+                  Arqueo Activo
+                </h2>
+                <p className="text-sm text-gray-600 mb-4">
+                  Número de arqueo con el que se están registrando ventas, reservas y gastos en este momento.
+                </p>
+
+                {loadingArqueo ? (
+                  <div className="flex items-center gap-2 text-gray-500 text-sm">
+                    <RefreshCw className="w-4 h-4 animate-spin" /> Consultando arqueo activo...
+                  </div>
+                ) : arqueoActivo ? (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-3 flex items-center justify-between gap-3 flex-wrap">
+                    <p className="text-sm text-green-800 flex items-center gap-2">
+                      <CheckCircle className="w-4 h-4" />
+                      <strong>Arqueo activo:</strong> #{arqueoActivo}
+                    </p>
+                    <button
+                      onClick={handleActualizarArqueo}
+                      disabled={actualizandoArqueo}
+                      className="flex items-center gap-2 px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 text-sm font-semibold"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${actualizandoArqueo ? 'animate-spin' : ''}`} />
+                      Actualizar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-center justify-between gap-3 flex-wrap">
+                    <p className="text-sm text-red-800 flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4" />
+                      No hay un número de arqueo cargado{errorArqueo ? `: ${errorArqueo}` : '.'}
+                    </p>
+                    <button
+                      onClick={handleActualizarArqueo}
+                      disabled={actualizandoArqueo}
+                      className="flex items-center gap-2 px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-gray-400 text-sm font-semibold"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${actualizandoArqueo ? 'animate-spin' : ''}`} />
+                      Buscar arqueo en la base de datos
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* Tiempo de Limpieza */}
           <div className="bg-white rounded-lg shadow-md p-4 sm:p-6">
             <div className="flex items-start gap-4">

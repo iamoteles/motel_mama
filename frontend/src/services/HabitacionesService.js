@@ -48,6 +48,31 @@ const HabitacionesService = {
     }
   },
 
+  ocuparHabitacionConReserva: async (idHabitacion, idUsuario, { reservaId = null, ignorarReserva = false } = {}) => {
+    try {
+      const params = new URLSearchParams();
+      if (reservaId) params.set('reserva_id', reservaId);
+      if (ignorarReserva) params.set('ignorar_reserva', 'true');
+      const query = params.toString() ? `?${params.toString()}` : '';
+      const response = await apiRequest(`/habitaciones/${idHabitacion}/ocupar-reserva/${idUsuario}${query}`, {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+      return {
+        success: true,
+        data: response
+      };
+    } catch (error) {
+      console.error('Error al ocupar habitacion con reserva:', error);
+      return {
+        success: false,
+        error: error.data?.detail?.message || error.message || 'Error al ocupar habitacion',
+        reservas: error.data?.detail?.reservas || [],
+        status: error.status
+      };
+    }
+  },
+
   /**
    * Actualizar estado de una habitación
    * PUT /habitaciones/{id}/estado?status=available|occupied|cleaning

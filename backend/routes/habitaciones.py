@@ -30,6 +30,8 @@ def obtener_estados_habitaciones(db: DbSession, current_user: CurrentUser):
         service = HabitacionesService(db)
         estados = service.get_all_estados()
         return estados
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -80,13 +82,35 @@ def get_estado_habitacion(
 def ocupar_habitacion(
     id_habitacion: int, 
     id_usuario: int,
+    reserva_id: Optional[int] = Query(None),
+    ignorar_reserva: bool = Query(False),
     db: DbSession = None, 
     current_user: CurrentUser = None
 ):
     """Marcar una habitación como ocupada y guardar usuario"""
     try:
         service = HabitacionesService(db)
-        return service.ocupar_habitacion(id_habitacion, id_usuario)  # 🆕 Pasar id_usuario
+        return service.ocupar_habitacion(id_habitacion, id_usuario, reserva_id, ignorar_reserva)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/{id_habitacion}/ocupar-reserva/{id_usuario}")
+def ocupar_habitacion_con_reserva(
+    id_habitacion: int,
+    id_usuario: int,
+    reserva_id: Optional[int] = Query(None),
+    ignorar_reserva: bool = Query(False),
+    db: DbSession = None,
+    current_user: CurrentUser = None
+):
+    """Ocupar una habitacion usando una reserva o ignorando el aviso."""
+    try:
+        service = HabitacionesService(db)
+        return service.ocupar_habitacion(id_habitacion, id_usuario, reserva_id, ignorar_reserva)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

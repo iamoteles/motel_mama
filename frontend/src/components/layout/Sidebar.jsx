@@ -1,12 +1,13 @@
 import React from 'react';
 import { Home, Users, Package, FileText, Settings, Menu, X, ShoppingCart, CreditCard,
          Utensils, BookOpen, Truck, Eraser, DoorOpen, DollarSign, BadgeDollarSign,
-         Circle, ArrowLeftRight, Shield, Tag, Receipt, User } from 'lucide-react';
+         Circle, ArrowLeftRight, Shield, Tag, Receipt, User, LayoutDashboard } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 
 const Sidebar = () => {
   const { leftMenuOpen, currentPage, setCurrentPage, setLeftMenuOpen, userPermisos } = useAppContext();
   const [movimientoOpen, setMovimientoOpen] = React.useState(false);
+  const [reservasOpen, setReservasOpen] = React.useState(false);
   const [cajaOpen, setCajaOpen] = React.useState(false);
   const [reportesOpen, setReportesOpen] = React.useState(false);
   const [infoGeneralOpen, setInfoGeneralOpen] = React.useState(false);
@@ -14,6 +15,7 @@ const Sidebar = () => {
   const [configuracionOpen, setConfiguracionOpen] = React.useState(false);
 
   const menuItems = [
+    { id: 'dashboard', icon: LayoutDashboard , label: 'Dashboard', type: 'single' },
     { id: 'habitaciones', icon: Home, label: 'Habitaciones', type: 'single' },
     {
       id: 'movimiento',
@@ -23,6 +25,16 @@ const Sidebar = () => {
       submenu: [
         { id: 'patio', icon: Utensils, label: 'Patio' },
         { id: 'sacar_stock', icon: ArrowLeftRight, label: 'Sacar stock' },
+      ]
+    },
+    {
+      id: 'reservas',
+      icon: ShoppingCart,
+      label: 'Reservas',
+      type: 'dropdown',
+      submenu: [
+        { id: 'tipo_reserva', icon: Utensils, label: 'Precio reserva' },
+        { id: 'reservar', icon: Utensils, label: 'reservar' },
       ]
     },
     {
@@ -44,6 +56,9 @@ const Sidebar = () => {
         { id: 'reporte_gastos', icon: CreditCard, label: 'Otros Gastos' },
         { id: 'reporte_arqueo', icon: CreditCard, label: 'Arqueo' },
         { id: 'reporte_historialh', icon: CreditCard, label: 'Historial habitación' },
+        { id: 'reporte_vproductos', icon: CreditCard, label: 'Ventas productos' },
+        { id: 'reporte_entradas_habitaciones', icon: CreditCard, label: 'Entradas habitaciones' },
+        { id: 'reporte_entradas_mensual', icon: CreditCard, label: 'Entradas hab mensual' },
       ] 
     },
     {
@@ -93,6 +108,15 @@ const Sidebar = () => {
         setAdminOpen(false);
         setCajaOpen(false);
         setReportesOpen(false);
+        setReservasOpen(false);
+      } if (item.id === 'reservas') {
+        setReservasOpen(!reservasOpen);
+        setInfoGeneralOpen(false);
+        setConfiguracionOpen(false);
+        setAdminOpen(false);
+        setCajaOpen(false);
+        setReportesOpen(false);
+        setMovimientoOpen(false);
       } else if (item.id === 'caja') {
         setCajaOpen(!cajaOpen);
         setMovimientoOpen(false);
@@ -100,6 +124,7 @@ const Sidebar = () => {
         setAdminOpen(false);
         setInfoGeneralOpen(false);
         setReportesOpen(false);
+        setReservasOpen(false);
       } else if (item.id === 'reportes') {
         setReportesOpen(!reportesOpen);
         setMovimientoOpen(false);
@@ -107,6 +132,7 @@ const Sidebar = () => {
         setCajaOpen(false);
         setAdminOpen(false);
         setInfoGeneralOpen(false);
+        setReservasOpen(false);
       } else if (item.id === 'informacion-general') {
         setInfoGeneralOpen(!infoGeneralOpen);
         setMovimientoOpen(false);
@@ -114,6 +140,7 @@ const Sidebar = () => {
         setCajaOpen(false);
         setAdminOpen(false);
         setReportesOpen(false);
+        setReservasOpen(false);
       } else if (item.id === 'admin') {
         setAdminOpen(!adminOpen);
         setMovimientoOpen(false);
@@ -121,6 +148,7 @@ const Sidebar = () => {
         setInfoGeneralOpen(false);
         setCajaOpen(false);
         setReportesOpen(false);
+        setReservasOpen(false);
       } else if (item.id === 'configuracion') {
         setConfiguracionOpen(!configuracionOpen);
         setMovimientoOpen(false);
@@ -128,6 +156,7 @@ const Sidebar = () => {
         setCajaOpen(false);
         setAdminOpen(false);
         setReportesOpen(false);
+        setReservasOpen(false);
       }
     } else {
       setCurrentPage(item.id);
@@ -146,6 +175,7 @@ const Sidebar = () => {
 
   const isDropdownOpen = (itemId) => {
     if (itemId === 'movimiento') return movimientoOpen;
+    if (itemId === 'reservas') return reservasOpen;
     if (itemId === 'caja') return cajaOpen;
     if (itemId === 'informacion-general') return infoGeneralOpen;
     if (itemId === 'reportes') return reportesOpen;

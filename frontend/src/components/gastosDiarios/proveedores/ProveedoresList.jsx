@@ -7,6 +7,7 @@ import ErrorModal from '../../common/ErrorModal';
 import GastosProveedoresService from '../../../services/GastosProveedoresService';
 import ProductoService from '../../../services/ProductoService';
 import { usePermisos } from '../../../hooks/usePermisos';
+import { useArqueo } from '../../../context/ArqueoContext';
 
 const ProveedoresList = ({ onUpdate, disponible = 0 }) => {
   const [gastos, setGastos] = useState([]);
@@ -20,7 +21,7 @@ const ProveedoresList = ({ onUpdate, disponible = 0 }) => {
     gasto: null
   });
 
-  const getArqueoActual = () => parseInt(localStorage.getItem('numero_arqueo')) || null;
+  const { arqueoActivo, loading: loadingArqueo } = useArqueo(); // 🆕
 
   // Permisos
   const permisos = usePermisos('gastos');
@@ -31,15 +32,16 @@ const ProveedoresList = ({ onUpdate, disponible = 0 }) => {
   
 
   const load = async () => {
-    const res = await GastosProveedoresService.getGastos(getArqueoActual());
+    if (!arqueoActivo) return; // 🆕 validar arqueo antes de listar
+    const res = await GastosProveedoresService.getGastos(arqueoActivo);
     if (res.success) setGastos(res.data);
   };
 
   useEffect(() => {
-    if (puedeListar) {
+    if (puedeListar && !loadingArqueo && arqueoActivo) {
       load();
     }
-  }, [puedeListar]);
+  }, [puedeListar, loadingArqueo, arqueoActivo]);
 
   const handleSaveAll = async () => {
     await load();
@@ -117,7 +119,9 @@ const ProveedoresList = ({ onUpdate, disponible = 0 }) => {
         {puedeAdicionar && (
           <button
             onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            disabled={!arqueoActivo}
+            title={!arqueoActivo ? 'No hay un arqueo activo' : undefined}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4" /> Agregar
           </button>

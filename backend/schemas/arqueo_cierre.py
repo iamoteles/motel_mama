@@ -10,6 +10,12 @@ class ArqueoCierreCreate(BaseModel):
     venta_total: int = Field(..., ge=0)
     ingreso_caja: int = Field(..., ge=0)
     patio: int = Field(..., ge=0)
+    # 🆕 Reservas y su desglose por método de pago
+    reservas: int = Field(default=0, ge=0)
+    reservas_efectivo: int = Field(default=0, ge=0)
+    reservas_transferencia: int = Field(default=0, ge=0)
+    reservas_datafono: int = Field(default=0, ge=0)
+    reservas_web: int = Field(default=0, ge=0)
     egreso_proveedor: int = Field(..., ge=0)  # ✅ sin "s"
     egreso_empleado: int = Field(..., ge=0)   # ✅ sin "s"
     egreso_otros: int = Field(..., ge=0)
@@ -31,6 +37,11 @@ class ArqueoCierreResponse(BaseModel):
     venta_total: int
     ingreso_caja: int
     patio: int
+    reservas: int
+    reservas_efectivo: int
+    reservas_transferencia: int
+    reservas_datafono: int
+    reservas_web: int
     egreso_proveedor: int  # ✅ sin "s"
     egreso_empleado: int   # ✅ sin "s"
     egreso_otros: int
@@ -52,6 +63,11 @@ class ArqueoCierreUpdate(BaseModel):
     venta_total: Optional[int] = Field(None, ge=0)
     ingreso_caja: Optional[int] = Field(None, ge=0)
     patio: Optional[int] = Field(None, ge=0)
+    reservas: Optional[int] = Field(None, ge=0)
+    reservas_efectivo: Optional[int] = Field(None, ge=0)
+    reservas_transferencia: Optional[int] = Field(None, ge=0)
+    reservas_datafono: Optional[int] = Field(None, ge=0)
+    reservas_web: Optional[int] = Field(None, ge=0)
     egreso_proveedor: Optional[int] = Field(None, ge=0)  # ✅ sin "s"
     egreso_empleado: Optional[int] = Field(None, ge=0)   # ✅ sin "s"
     egreso_otros: Optional[int] = Field(None, ge=0)

@@ -84,6 +84,17 @@ const UsuarioService = {
     }
   },
 
+  // 🆕 Usuarios conectados en tiempo real (vía SSE)
+  getConectados: async () => {
+    try {
+      const response = await apiRequest('/usuarios/conectados/lista', { method: 'GET' });
+      return { success: true, data: response };
+    } catch (error) {
+      console.error('Error al obtener usuarios conectados:', error);
+      return { success: false, error: error.message || 'Error al obtener usuarios conectados', status: error.status };
+    }
+  },
+
   // Eliminar usuario
   delete: async (id) => {
     try {
